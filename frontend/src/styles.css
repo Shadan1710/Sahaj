@@ -110,3 +110,9 @@ h3 { font-size:1.05rem; margin-bottom:6px; }
 .live-map .leaflet-container { border-radius: 15px; font-family: var(--font-app); }
 .live-map-label { pointer-events: none; top: 12px; left: 12px; z-index: 1000; }
 .voice-feedback { position: fixed; right: 18px; bottom: 154px; z-index: 26; max-width: min(340px, calc(100vw - 36px)); background: var(--forest); color: white; border-radius: 12px; padding: 10px 14px; box-shadow: 0 10px 24px rgba(0,0,0,.18); font-size: .84rem; }
+.map-controls { position: absolute; right: 12px; bottom: 12px; z-index: 1000; display: flex; align-items: center; gap: 4px; padding: 6px; border-radius: 10px; background: rgba(255,255,255,.94); box-shadow: 0 4px 14px rgba(0,0,0,.16); font-size: .72rem; font-weight: 800; color: var(--forest); }
+.map-controls button { border: 1px solid #BCD6C6; background: white; color: var(--forest); border-radius: 7px; padding: 4px 7px; font-size: .72rem; font-weight: 800; }
+.map-controls button.active { background: var(--forest); color: white; }
+.map-loading { position: absolute; left: 50%; top: 50%; z-index: 1000; transform: translate(-50%, -50%); background: rgba(20,83,45,.94); color: white; border-radius: 10px; padding: 9px 13px; font-size: .8rem; font-weight: 800; box-shadow: 0 8px 20px rgba(0,0,0,.18); }
+.market-note { padding: 10px 12px; border-radius: 10px; background: #FFF7E6; color: #92400E; font-size: .82rem; }
+@media (max-width: 520px) { .map-controls { left: 10px; right: auto; flex-wrap: wrap; max-width: calc(100% - 20px); }.map-controls span { width: 100%; } }
