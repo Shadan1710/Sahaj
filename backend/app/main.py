@@ -119,13 +119,22 @@ def find_competitors(request: MarketRequest) -> dict[str, Any]:
     category_key = request.category.lower().split()[0] if request.category else ''
     tag_filter = category_filters.get(category_key, '')
     query = f'''[out:json][timeout:20];(nwr(around:{radius_m},{request.lat},{request.lng})["name"]{tag_filter};);out center tags;'''
-    try:
-        with httpx.Client(timeout=25, headers={'User-Agent': 'SahajVyapar/0.2 contact: project-owner'}) as client:
-            response = client.post('https://overpass-api.de/api/interpreter', data={'data': query})
-            response.raise_for_status()
-            payload = response.json()
-    except (httpx.HTTPError, ValueError) as exc:
-        return {'competitors': [], 'source': 'OpenStreetMap Overpass API', 'dataQuality': 'UNAVAILABLE', 'radiusKm': request.radiusKm, 'message': 'Live nearby-business data is temporarily unavailable.', 'error': str(exc)}
+    payload: dict[str, Any] | None = None
+    last_error = 'No Overpass response.'
+    with httpx.Client(timeout=25, headers={'User-Agent': 'SahajVyapar/0.2 contact: project-owner', 'Accept': 'application/json'}) as client:
+        for endpoint in ('https://overpass-api.de/api/interpreter', 'https://overpass.osm.ch/api/interpreter'):
+            try:
+                response = client.post(endpoint, data={'data': query})
+                response.raise_for_status()
+                candidate = response.json()
+                if isinstance(candidate, dict) and 'elements' in candidate:
+                    payload = candidate
+                    break
+                last_error = f'Invalid response from {endpoint}.'
+            except (httpx.HTTPError, ValueError) as exc:
+                last_error = str(exc)
+    if payload is None:
+        return {'competitors': [], 'source': 'OpenStreetMap Overpass API', 'dataQuality': 'UNAVAILABLE', 'radiusKm': request.radiusKm, 'message': 'Live nearby-business data is temporarily unavailable.', 'error': last_error}
 
     seen: set[tuple[str, float, float]] = set()
     competitors: list[dict[str, Any]] = []
