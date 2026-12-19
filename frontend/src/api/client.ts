@@ -1,4 +1,14 @@
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000'
+function previewBackendUrl(): string {
+  if (typeof window === 'undefined') return 'http://localhost:8000'
+  const host = window.location.hostname
+  if (host.endsWith('.manus.computer')) {
+    const suffix = host.replace(/^[^-]+-/, '')
+    return `${window.location.protocol}//8000-${suffix}`
+  }
+  return 'http://localhost:8000'
+}
+
+const API_URL = import.meta.env.VITE_API_URL || previewBackendUrl()
 const USE_MOCKS = import.meta.env.VITE_USE_MOCKS !== 'false'
 
 export async function apiFetch<T>(path: string, options: RequestInit = {}): Promise<T> {

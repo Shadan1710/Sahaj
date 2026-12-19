@@ -27,7 +27,7 @@ ANALYSES: dict[str, dict[str, Any]] = {}
 
 app = FastAPI(title='Sahaj Vyapar API', version='0.2.0')
 origins = [item.strip() for item in os.getenv('ALLOWED_ORIGINS', 'http://localhost:3000').split(',') if item.strip()]
-app.add_middleware(CORSMiddleware, allow_origins=origins, allow_credentials=True, allow_methods=['*'], allow_headers=['*'])
+app.add_middleware(CORSMiddleware, allow_origins=origins, allow_origin_regex=r'https://.*\.manus\.computer', allow_credentials=True, allow_methods=['*'], allow_headers=['*'])
 
 class ClassifyRequest(BaseModel):
     marginCapital: Decimal = Field(gt=0)
