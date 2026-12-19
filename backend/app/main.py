@@ -118,10 +118,10 @@ def find_competitors(request: MarketRequest) -> dict[str, Any]:
     }
     category_key = request.category.lower().split()[0] if request.category else ''
     tag_filter = category_filters.get(category_key, '')
-    query = f'''[out:json][timeout:20];(nwr(around:{radius_m},{request.lat},{request.lng})["name"]{tag_filter};);out center tags;'''
+    query = f'''[out:json][timeout:10];(nwr(around:{radius_m},{request.lat},{request.lng})["name"]{tag_filter};);out center tags;'''
     payload: dict[str, Any] | None = None
     last_error = 'No Overpass response.'
-    with httpx.Client(timeout=25, headers={'User-Agent': 'SahajVyapar/0.2 contact: project-owner', 'Accept': 'application/json'}) as client:
+    with httpx.Client(timeout=12, headers={'User-Agent': 'SahajVyapar/0.2 contact: project-owner', 'Accept': 'application/json'}) as client:
         for endpoint in ('https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter'):
             try:
                 response = client.post(endpoint, data={'data': query})

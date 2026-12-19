@@ -11,7 +11,7 @@ export default function MarketMap({ competitors, center = [13.2443, 77.7114], ra
   const [selected, setSelected] = useState<number | null>(null)
   return <div className="map-card live-map">
     <MapContainer center={mapCenter} zoom={12} scrollWheelZoom={false} style={{ height: '100%', minHeight: 310, width: '100%' }}>
-      <TileLayer attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>' url="https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png" subdomains="abcd" />
+      <TileLayer attribution='Tiles &copy; <a href="https://www.esri.com/">Esri</a> — Source: Esri, OpenStreetMap contributors' url="https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}" />
       <Recenter center={center} />
       <Circle center={mapCenter} radius={radiusKm * 1000} pathOptions={{ color: '#14532D', fillColor: '#DCFCE7', fillOpacity: 0.22 }} />
       <CircleMarker center={mapCenter} radius={10} pathOptions={{ color: '#14532D', fillColor: '#F59E0B', fillOpacity: 1, weight: 3 }}><Popup><strong>Proposed business location</strong><br />Your selected work area</Popup></CircleMarker>
