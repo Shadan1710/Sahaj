@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Any
 from fastapi import BackgroundTasks, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import Response
+from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field
 from app.scheme_config import DEFAULT_INTEREST_RATE, DEFAULT_MORATORIUM_MONTHS, DEFAULT_TENURE_MONTHS, MARGIN_RATIO, AGENCY_SHARE, MICRO_FINANCE_LIMIT, TERM_LOAN_MAX
 from app.services.loan import classify_loan
@@ -92,3 +92,12 @@ def voice_intent(payload: dict[str, str]):
     elif re.search(r'start|analyse|analysis|शुरू|विश्लेषण|ಪ್ರಾರಂಭ|ವಿಶ್ಲೇಷಣೆ', text): intent = 'START_ANALYSIS'
     else: intent = 'UNKNOWN'
     return {'intent': intent, 'confidence': 0.92 if intent != 'UNKNOWN' else 0.38}
+
+DIST = Path(__file__).resolve().parents[2] / 'dist'
+if DIST.exists():
+    @app.get('/{full_path:path}', include_in_schema=False)
+    def frontend_fallback(full_path: str):
+        candidate = DIST / full_path
+        if candidate.is_file():
+            return FileResponse(candidate)
+        return FileResponse(DIST / 'index.html')
