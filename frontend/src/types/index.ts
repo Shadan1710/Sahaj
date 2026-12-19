@@ -41,5 +41,5 @@ export interface AnalysisResult {
 }
 
 export interface AnalysisInput { state: string; district: string; village: string; lat: number; lng: number; marginCapital: number; categoryId: string; language: Language }
-export interface MarketResult { competitors: Competitor[]; source: string; dataQuality: 'GOOD' | 'LIMITED' | 'UNAVAILABLE'; radiusKm: number; message?: string; error?: string }
+export interface MarketResult { competitors: Competitor[]; source: string; dataQuality: 'GOOD' | 'LIMITED' | 'UNAVAILABLE'; radiusKm: number; message?: string; error?: string; providerEndpoint?: string }
 export interface LocationResult { displayName: string; lat: number; lng: number; state: string; district: string; village: string; source: string; postalName?: string }

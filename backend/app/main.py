@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import math
 import os
 import re
@@ -26,6 +27,7 @@ CATEGORIES = json.loads((ROOT / 'data/categories.json').read_text())
 ANALYSES: dict[str, dict[str, Any]] = {}
 
 app = FastAPI(title='Sahaj Vyapar API', version='0.2.0')
+market_logger = logging.getLogger('sahajvyapar.market')
 origins = [item.strip() for item in os.getenv('ALLOWED_ORIGINS', 'http://localhost:3000').split(',') if item.strip()]
 app.add_middleware(CORSMiddleware, allow_origins=origins, allow_origin_regex=r'https://.*\.manus\.computer', allow_credentials=True, allow_methods=['*'], allow_headers=['*'])
 
@@ -56,8 +58,8 @@ class CompareRequest(BaseModel):
     language: str = 'en'
 
 class MarketRequest(BaseModel):
-    lat: float
-    lng: float
+    lat: float = Field(ge=-90, le=90)
+    lng: float = Field(ge=-180, le=180)
     category: str = ''
     radiusKm: float = Field(default=3, ge=1, le=5)
 
@@ -181,37 +183,85 @@ def _tag_type(tags: dict[str, Any], requested: str) -> str:
     return requested or 'Named place'
 
 
-def find_competitors(request: MarketRequest) -> dict[str, Any]:
-    radius_m = int(request.radiusKm * 1000)
-    category_filters = {
-        'grocery': '["shop"~"supermarket|convenience|general"]',
-        'tailoring': '["shop"="tailor"]',
-        'dairy': '["shop"~"dairy|farm"]',
-        'poultry': '["shop"~"farm|agrarian"]',
-        'tea': '["amenity"~"cafe|fast_food"]',
-        'vegetable': '["shop"="greengrocer"]',
-        'repair': '["shop"~"electronics|mobile_phone|bicycle|car_repair"]',
-        'stall': '["shop"~"kiosk|convenience|general"]',
-    }
-    category_key = request.category.lower().split()[0] if request.category else ''
-    tag_filter = category_filters.get(category_key, '')
-    query = f'''[out:json][timeout:10];(nwr(around:{radius_m},{request.lat},{request.lng})["name"]{tag_filter};);out center tags;'''
-    payload: dict[str, Any] | None = None
-    last_error = 'No Overpass response.'
-    with httpx.Client(timeout=12, headers={'User-Agent': 'SahajVyapar/0.2 contact: project-owner', 'Accept': 'application/json'}) as client:
-        for endpoint in ('https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter'):
+OVERPASS_ENDPOINTS = (
+    'https://maps.vk.com/osm/tools/overpass/api/interpreter',
+    'https://overpass.private.coffee/api/interpreter',
+    'https://overpass-api.de/api/interpreter',
+)
+
+
+def _safe_overpass_detail(response: httpx.Response) -> str:
+    body = ' '.join(response.text.split())
+    return body[:320] if body else '<empty response body>'
+
+
+def _query_overpass(query: str) -> tuple[dict[str, Any] | None, str | None, str | None]:
+    """Run one small query at a time and keep provider failures distinguishable."""
+    failures: list[str] = []
+    timeout = httpx.Timeout(24.0, connect=5.0, write=8.0, pool=5.0)
+    headers = {'User-Agent': 'SahajVyapar/0.3 contact: project-owner', 'Accept': 'application/json'}
+    # Endpoint order is deliberate: this is a bounded sequential fallback,
+    # not a fan-out that sends duplicate requests to public infrastructure.
+    with httpx.Client(timeout=timeout, headers=headers) as client:
+        for endpoint in OVERPASS_ENDPOINTS:
             try:
                 response = client.post(endpoint, data={'data': query})
-                response.raise_for_status()
+            except httpx.TimeoutException as exc:
+                detail = f'{type(exc).__name__}: request timed out'
+                failures.append(f'{endpoint}: {detail}')
+                market_logger.warning('Overpass timeout endpoint=%s detail=%s', endpoint, detail)
+                continue
+            except httpx.HTTPError as exc:
+                detail = f'{type(exc).__name__}: {str(exc)[:240]}'
+                failures.append(f'{endpoint}: {detail}')
+                market_logger.warning('Overpass transport failure endpoint=%s detail=%s', endpoint, detail)
+                continue
+
+            if response.status_code >= 400:
+                detail = _safe_overpass_detail(response)
+                failures.append(f'{endpoint}: HTTP {response.status_code}: {detail}')
+                market_logger.warning('Overpass HTTP failure endpoint=%s status=%s detail=%s', endpoint, response.status_code, detail)
+                continue
+
+            try:
                 candidate = response.json()
-                if isinstance(candidate, dict) and 'elements' in candidate:
-                    payload = candidate
-                    break
-                last_error = f'Invalid response from {endpoint}.'
-            except (httpx.HTTPError, ValueError) as exc:
-                last_error = str(exc)
+            except ValueError:
+                detail = _safe_overpass_detail(response)
+                failures.append(f'{endpoint}: HTTP {response.status_code} non-JSON response: {detail}')
+                market_logger.warning('Overpass non-JSON response endpoint=%s status=%s content_type=%s detail=%s', endpoint, response.status_code, response.headers.get('content-type'), detail)
+                continue
+
+            if not isinstance(candidate, dict) or not isinstance(candidate.get('elements'), list):
+                detail = f'HTTP {response.status_code} JSON did not contain an elements array'
+                failures.append(f'{endpoint}: {detail}')
+                market_logger.warning('Overpass invalid JSON endpoint=%s status=%s detail=%s', endpoint, response.status_code, detail)
+                continue
+
+            market_logger.info('Overpass success endpoint=%s status=%s elements=%s', endpoint, response.status_code, len(candidate['elements']))
+            return candidate, endpoint, None
+    return None, None, '; '.join(failures) or 'No Overpass response.'
+
+
+def find_competitors(request: MarketRequest) -> dict[str, Any]:
+    radius_m = round(request.radiusKm * 1000)
+    category_filters = {
+        'grocery': '["shop"~"supermarket|convenience|general|grocery|retail|department_store"]',
+        'tailoring': '["shop"="tailor"]',
+        'dairy': '["shop"~"dairy|farm|cheese"]',
+        'poultry': '["shop"~"farm|poultry|agrarian"]',
+        'tea': '["amenity"~"cafe|fast_food"]',
+        'vegetable': '["shop"~"greengrocer|farm|vegetable"]',
+        'repair': '["shop"~"electronics|mobile_phone|bicycle|car_repair|computer"]',
+        'stall': '["shop"~"kiosk|convenience|general|street_vendor"]',
+    }
+    normalized_category = request.category.lower().replace('_', ' ').replace('-', ' ')
+    category_key = next((key for key in category_filters if key in normalized_category), '')
+    tag_filter = category_filters.get(category_key, '["shop"]')
+    query = f'''[out:json][timeout:20];nwr(around:{radius_m},{request.lat:.7f},{request.lng:.7f})["name"]{tag_filter};out center tags;'''
+    market_logger.info('Overpass lookup lat=%s lng=%s radius_m=%s category=%s category_key=%s query=%s', request.lat, request.lng, radius_m, request.category, category_key or 'default-shop', query)
+    payload, provider_endpoint, last_error = _query_overpass(query)
     if payload is None:
-        return {'competitors': [], 'source': 'OpenStreetMap Overpass API', 'dataQuality': 'UNAVAILABLE', 'radiusKm': request.radiusKm, 'message': 'Live nearby-business data is temporarily unavailable.', 'error': last_error}
+        return {'competitors': [], 'source': 'OpenStreetMap Overpass API', 'dataQuality': 'UNAVAILABLE', 'radiusKm': request.radiusKm, 'message': 'Unable to fetch live business data. Please try again.', 'error': last_error}
 
     seen: set[tuple[str, float, float]] = set()
     competitors: list[dict[str, Any]] = []
@@ -228,10 +278,10 @@ def find_competitors(request: MarketRequest) -> dict[str, Any]:
             continue
         seen.add(key)
         distance = _distance_km(request.lat, request.lng, float(lat), float(lng))
-        address = ', '.join(filter(None, [tags.get('addr:housenumber'), tags.get('addr:street'), tags.get('addr:suburb'), tags.get('addr:city')]))
+        address = ', '.join(filter(None, [tags.get('addr:housenumber'), tags.get('addr:street'), tags.get('addr:suburb'), tags.get('addr:city'), tags.get('addr:postcode')]))
         competitors.append({'id': f"osm-{element.get('type')}-{element.get('id')}", 'name': str(name), 'distance': round(distance, 2), 'lat': float(lat), 'lng': float(lng), 'type': _tag_type(tags, request.category), 'address': address or 'Address not available', 'source': 'OpenStreetMap'})
     competitors.sort(key=lambda item: item['distance'])
-    return {'competitors': competitors, 'source': 'OpenStreetMap Overpass API', 'dataQuality': 'GOOD' if competitors else 'LIMITED', 'radiusKm': request.radiusKm, 'message': None if competitors else 'No named nearby businesses were found in this radius.'}
+    return {'competitors': competitors, 'source': 'OpenStreetMap Overpass API', 'dataQuality': 'GOOD' if competitors else 'LIMITED', 'radiusKm': request.radiusKm, 'message': None if competitors else 'No verified businesses found within the selected radius.', 'providerEndpoint': provider_endpoint}
 
 @app.post('/api/market/competitors')
 def market_competitors(request: MarketRequest):
