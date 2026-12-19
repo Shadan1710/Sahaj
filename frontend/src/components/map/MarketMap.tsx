@@ -1,3 +1,12 @@
+import { useEffect } from 'react'
+import { Circle, CircleMarker, MapContainer, Popup, TileLayer, useMap } from 'react-leaflet'
+import type { LatLngExpression } from 'leaflet'
 import type { Competitor } from '../../types'
-import { MapPinned } from 'lucide-react'
-export default function MarketMap({ competitors }: { competitors: Competitor[] }) { return <div className="map-card"><div className="map-label"><MapPinned size={14} /> 3 km radius · OpenStreetMap-ready</div>{competitors.map((competitor, index) => <div key={competitor.id} className="map-pin" style={{ left: `${22 + (index * 17) % 62}%`, top: `${28 + (index * 23) % 50}%` }} title={`${competitor.name} · ${competitor.distance} km`} />)}<div style={{ position: 'absolute', left: '48%', top: '49%', width: 42, height: 42, border: '2px solid rgba(20,83,45,.5)', borderRadius: '50%', background: 'rgba(20,83,45,.08)' }} /><div style={{ position: 'absolute', right: 16, bottom: 14, background: 'rgba(255,255,255,.88)', padding: '6px 10px', borderRadius: 8, fontSize: '.72rem', color: 'var(--muted)' }}>{competitors.length} mapped businesses</div></div> }
+
+type Props = { competitors: Competitor[]; center?: [number, number] }
+function Recenter({ center }: { center: [number, number] }) { const map = useMap(); useEffect(() => { map.setView(center, Math.max(map.getZoom(), 12)) }, [center, map]); return null }
+
+export default function MarketMap({ competitors, center = [13.2443, 77.7114] }: Props) {
+  const mapCenter: LatLngExpression = center
+  return <div className="map-card live-map"><MapContainer center={mapCenter} zoom={12} scrollWheelZoom={false} style={{ height: '100%', minHeight: 310, width: '100%' }}><TileLayer attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" /><Recenter center={center} /><Circle center={mapCenter} radius={3000} pathOptions={{ color: '#14532D', fillColor: '#DCFCE7', fillOpacity: 0.22 }} /><CircleMarker center={mapCenter} radius={8} pathOptions={{ color: '#14532D', fillColor: '#F59E0B', fillOpacity: 1 }}><Popup>Your selected work area</Popup></CircleMarker>{competitors.map((competitor) => <CircleMarker key={competitor.id} center={[competitor.lat, competitor.lng]} radius={7} pathOptions={{ color: '#92400E', fillColor: '#F59E0B', fillOpacity: 0.95 }}><Popup><strong>{competitor.name}</strong><br />{competitor.distance} km away · {competitor.type}</Popup></CircleMarker>)}</MapContainer><div className="map-label live-map-label">Live OpenStreetMap · 3 km radius</div></div>
+}
