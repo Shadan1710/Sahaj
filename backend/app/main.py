@@ -122,7 +122,7 @@ def find_competitors(request: MarketRequest) -> dict[str, Any]:
     payload: dict[str, Any] | None = None
     last_error = 'No Overpass response.'
     with httpx.Client(timeout=25, headers={'User-Agent': 'SahajVyapar/0.2 contact: project-owner', 'Accept': 'application/json'}) as client:
-        for endpoint in ('https://overpass-api.de/api/interpreter', 'https://overpass.osm.ch/api/interpreter'):
+        for endpoint in ('https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter'):
             try:
                 response = client.post(endpoint, data={'data': query})
                 response.raise_for_status()
