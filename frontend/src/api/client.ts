@@ -14,13 +14,16 @@ const USE_MOCKS = import.meta.env.VITE_USE_MOCKS !== 'false'
 export async function apiFetch<T>(path: string, options: RequestInit = {}, timeoutMs = 12000): Promise<T> {
   const controller = new AbortController()
   const timeout = window.setTimeout(() => controller.abort(), timeoutMs)
+  const externalSignal = options.signal
+  const cancelFromCaller = () => controller.abort()
+  externalSignal?.addEventListener('abort', cancelFromCaller, { once: true })
   const token = localStorage.getItem('sahaj-token')
   try {
     const response = await fetch(`${API_URL}${path}`, { ...options, signal: controller.signal, headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(options.headers || {}) } })
     const body = await response.json()
     if (!response.ok) throw new Error(body?.error?.message || body?.detail?.message || 'Request failed')
     return body
-  } finally { window.clearTimeout(timeout) }
+  } finally { window.clearTimeout(timeout); externalSignal?.removeEventListener('abort', cancelFromCaller) }
 }
 
 export async function apiBlob(path: string, options: RequestInit = {}): Promise<Blob> {

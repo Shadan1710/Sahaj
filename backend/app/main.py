@@ -61,9 +61,86 @@ class MarketRequest(BaseModel):
     category: str = ''
     radiusKm: float = Field(default=3, ge=1, le=5)
 
+class LocationSearchRequest(BaseModel):
+    query: str = Field(min_length=2, max_length=160)
+
+class ReverseLocationRequest(BaseModel):
+    lat: float = Field(ge=-90, le=90)
+    lng: float = Field(ge=-180, le=180)
+
 @app.get('/api/health')
 def health():
     return {'status': 'ok', 'db': 'configured' if os.getenv('DATABASE_URL') else 'demo', 'version': app.version}
+
+
+def _location_from_nominatim(item: dict[str, Any]) -> dict[str, Any]:
+    address = item.get('address') or {}
+    return {
+        'displayName': item.get('display_name') or 'Selected location',
+        'lat': float(item['lat']),
+        'lng': float(item['lon']),
+        'state': address.get('state') or '',
+        'district': address.get('state_district') or address.get('county') or '',
+        'village': address.get('village') or address.get('town') or address.get('city') or address.get('municipality') or address.get('suburb') or '',
+        'source': 'Nominatim / OpenStreetMap',
+    }
+
+
+def _nominatim_get(client: httpx.Client, params: dict[str, Any]) -> list[dict[str, Any]]:
+    response = client.get('https://nominatim.openstreetmap.org/search', params=params)
+    response.raise_for_status()
+    payload = response.json()
+    return payload if isinstance(payload, list) else []
+
+
+@app.post('/api/location/search')
+def location_search(request: LocationSearchRequest):
+    query = request.query.strip()
+    headers = {'User-Agent': 'SahajVyapar/0.3 contact: project-owner', 'Accept': 'application/json'}
+    try:
+        with httpx.Client(timeout=12, headers=headers) as client:
+            if re.fullmatch(r'\d{6}', query):
+                postal = client.get(f'https://api.postalpincode.in/pincode/{query}')
+                postal.raise_for_status()
+                postal_payload = postal.json()
+                offices = postal_payload[0].get('PostOffice') if isinstance(postal_payload, list) and postal_payload else None
+                if not offices:
+                    raise HTTPException(404, detail={'code': 'PIN_NOT_FOUND', 'message': 'No Indian postal locality was found for this PIN code.'})
+                locations = []
+                for office in offices[:10]:
+                    name = ', '.join(filter(None, [office.get('Name'), office.get('District'), office.get('State'), 'India']))
+                    matches = _nominatim_get(client, {'q': name, 'format': 'jsonv2', 'addressdetails': 1, 'limit': 1, 'countrycodes': 'in'})
+                    if matches:
+                        location = _location_from_nominatim(matches[0])
+                        location['postalName'] = office.get('Name') or ''
+                        locations.append(location)
+                if not locations:
+                    raise HTTPException(404, detail={'code': 'PIN_GEOCODE_FAILED', 'message': 'The PIN code exists, but its locality could not be mapped to coordinates.'})
+                return {'locations': locations, 'source': 'India Post + Nominatim / OpenStreetMap'}
+            matches = _nominatim_get(client, {'q': f'{query}, India', 'format': 'jsonv2', 'addressdetails': 1, 'limit': 5, 'countrycodes': 'in'})
+            locations = [_location_from_nominatim(item) for item in matches]
+            if not locations:
+                raise HTTPException(404, detail={'code': 'LOCATION_NOT_FOUND', 'message': 'No Indian location matched that search.'})
+            return {'locations': locations, 'source': 'Nominatim / OpenStreetMap'}
+    except HTTPException:
+        raise
+    except (httpx.HTTPError, ValueError) as exc:
+        raise HTTPException(503, detail={'code': 'GEOCODING_UNAVAILABLE', 'message': 'Location search is temporarily unavailable.', 'error': str(exc)}) from exc
+
+
+@app.post('/api/location/reverse')
+def reverse_location(request: ReverseLocationRequest):
+    try:
+        response = httpx.get('https://nominatim.openstreetmap.org/reverse', params={'lat': request.lat, 'lon': request.lng, 'format': 'jsonv2', 'addressdetails': 1, 'zoom': 18}, headers={'User-Agent': 'SahajVyapar/0.3 contact: project-owner', 'Accept': 'application/json'}, timeout=12)
+        response.raise_for_status()
+        payload = response.json()
+        if not isinstance(payload, dict) or not payload.get('lat') or not payload.get('lon'):
+            raise HTTPException(404, detail={'code': 'REVERSE_NOT_FOUND', 'message': 'No readable address was found for this location.'})
+        return _location_from_nominatim(payload)
+    except HTTPException:
+        raise
+    except (httpx.HTTPError, ValueError) as exc:
+        raise HTTPException(503, detail={'code': 'GEOCODING_UNAVAILABLE', 'message': 'Address lookup is temporarily unavailable.', 'error': str(exc)}) from exc
 
 @app.get('/api/config/scheme')
 def scheme():

@@ -1,4 +1,4 @@
-import type { AnalysisInput, AnalysisResult, Category, Language } from '../types'
+import type { AnalysisInput, AnalysisResult, Category, Competitor, Language } from '../types'
 import { calculateFinance, classifyLoan } from '../lib/finance'
 import { calculateBreakEvenMonths, cumulativeProfit } from '../lib/breakEven'
 
@@ -13,14 +13,12 @@ export const categories: Category[] = [
   { id: 'stall', key: 'stall', name: { en: 'General stall', hi: 'सामान्य स्टॉल', kn: 'ಸಾಮಾನ್ಯ ಸ್ಟಾಲ್' }, icon: '🛍️', startupCost: '₹70k–₹3L', margin: 30, price: 100 },
 ]
 
-const competitorNames = ['Sri Lakshmi Stores', 'Annapoorna Mart', 'Village Corner Shop', 'Fresh Basket']
-
 export function buildMockAnalysis(input: AnalysisInput): AnalysisResult {
   const category = categories.find((item) => item.id === input.categoryId) || categories[0]
   const { projectCost, loanAmount, loanType } = classifyLoan(input.marginCapital)
   const finance = calculateFinance(loanAmount, 11.5, 60, 3)
-  const count = category.id === 'tea' ? 5 : category.id === 'tailoring' ? 2 : 3
-  const competitors = Array.from({ length: count }, (_, index) => ({ id: `${category.id}-${index}`, name: competitorNames[index % competitorNames.length], distance: Number((0.45 + index * 0.68).toFixed(2)), lat: input.lat + 0.004 * (index + 1), lng: input.lng - 0.003 * index, type: category.name.en }))
+  const competitors: Competitor[] = []
+  const count = 0
   const demandIndex = category.id === 'tea' || category.id === 'tailoring' ? 76 : 68
   const competitionScore = Math.max(20, 92 - count * 16)
   const capitalScore = input.marginCapital >= (category.id === 'poultry' ? 50000 : 25000) ? 82 : 54
@@ -31,7 +29,7 @@ export function buildMockAnalysis(input: AnalysisInput): AnalysisResult {
   return {
     id: `demo-${Date.now()}`, location: { state: input.state, district: input.district, village: input.village, lat: input.lat, lng: input.lng }, category, projectCost, loanAmount, loanType,
     feasibility: { score, verdict: score >= 70 ? 'FEASIBLE' : score >= 40 ? 'RISKY' : 'NOT_RECOMMENDED', factors: [{ label: 'Demand', score: demandIndex, tone: 'good' }, { label: 'Competition', score: competitionScore, tone: 'good' }, { label: 'Capital fit', score: capitalScore, tone: 'watch' }, { label: 'Repayment', score: repaymentScore, tone: 'good' }, { label: 'Seasonality', score: 72, tone: 'good' }], reasons: ['Local demand looks steady for this category.', 'Your margin can support a cautious launch.', 'Confirm supplier pricing and footfall before borrowing.'] },
-    market: { competitors, level: count >= 5 ? 'HIGH' : count >= 3 ? 'MEDIUM' : 'LOW', demandIndex, dataQuality: 'LIMITED', radiusKm: 3 },
+    market: { competitors, level: 'LIMITED', demandIndex, dataQuality: 'UNAVAILABLE', radiusKm: 3, source: 'OpenStreetMap Overpass API', message: 'Open the Market & Map tab to fetch verified nearby-business data.' },
     pricing: { low: Math.round(category.price * 0.9), high: Math.round(category.price * 1.15), localAverage: category.price, marginPercent: category.margin, breakEvenMonths, cumulative: cumulativeProfit(projectCost, monthlyMarginContribution, 18) },
     swot: { strengths: ['Clear local need', 'Simple first offer', 'Manageable starting scale'], weaknesses: ['Limited starting buffer', 'Supplier prices can move'], opportunities: ['Repeat customers', 'Add delivery or bundles'], threats: ['Nearby established sellers', 'Seasonal demand changes'], source: 'TEMPLATE' },
     finance, createdAt: new Date().toISOString(),
