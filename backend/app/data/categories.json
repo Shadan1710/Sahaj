@@ -1,0 +1,10 @@
+[
+  {"id":"grocery","key":"grocery","name":{"en":"Grocery shop","hi":"किराना दुकान","kn":"ಕಿರಾಣಿ ಅಂಗಡಿ"},"icon":"🧺","startupCost":"₹1.5L–₹8L","margin":22,"price":80},
+  {"id":"tailoring","key":"tailoring","name":{"en":"Tailoring unit","hi":"सिलाई केंद्र","kn":"ಹೊಲಿಗೆ ಘಟಕ"},"icon":"🧵","startupCost":"₹80k–₹4L","margin":48,"price":350},
+  {"id":"dairy","key":"dairy","name":{"en":"Dairy & milk","hi":"डेयरी और दूध","kn":"ಹಾಲು ಮತ್ತು ಡೈರಿ"},"icon":"🥛","startupCost":"₹2L–₹10L","margin":28,"price":60},
+  {"id":"poultry","key":"poultry","name":{"en":"Poultry unit","hi":"पोल्ट्री इकाई","kn":"ಕೋಳಿ ಘಟಕ"},"icon":"🐔","startupCost":"₹2L–₹12L","margin":24,"price":180},
+  {"id":"tea","key":"tea","name":{"en":"Tea stall","hi":"चाय की दुकान","kn":"ಚಹಾ ಅಂಗಡಿ"},"icon":"🍵","startupCost":"₹60k–₹3L","margin":55,"price":25},
+  {"id":"vegetable","key":"vegetable","name":{"en":"Vegetable vendor","hi":"सब्ज़ी विक्रेता","kn":"ತರಕಾರಿ ವ್ಯಾಪಾರಿ"},"icon":"🥬","startupCost":"₹40k–₹2L","margin":32,"price":50},
+  {"id":"repair","key":"repair","name":{"en":"Repair shop","hi":"मरम्मत की दुकान","kn":"ದುರಸ್ತಿ ಅಂಗಡಿ"},"icon":"🔧","startupCost":"₹1L–₹5L","margin":44,"price":250},
+  {"id":"stall","key":"stall","name":{"en":"General stall","hi":"सामान्य स्टॉल","kn":"ಸಾಮಾನ್ಯ ಸ್ಟಾಲ್"},"icon":"🛍️","startupCost":"₹70k–₹3L","margin":30,"price":100}
+]

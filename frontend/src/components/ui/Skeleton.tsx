@@ -1,0 +1,1 @@
+export default function Skeleton({ width = '100%', height = 18 }: { width?: string; height?: number }) { return <div style={{ width, height, borderRadius: 8, background: 'linear-gradient(90deg,#eef2f0,#f8faf8,#eef2f0)', backgroundSize: '200% 100%', animation: 'shimmer 1.3s infinite' }} aria-hidden /> }

@@ -1,0 +1,9 @@
+import { useEffect, useState } from 'react'
+import { ArrowRight, FileText, LockKeyhole } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
+import { getSavedReports } from '../api/services'
+import type { AnalysisResult } from '../types'
+import { money } from '../lib/format'
+import Card from '../components/ui/Card'
+export default function ReportsPage() { const { t } = useTranslation(); const [reports, setReports] = useState<AnalysisResult[]>([]); useEffect(() => { getSavedReports().then(setReports) }, []); const signedIn = Boolean(localStorage.getItem('sahaj-user')); return <section className="section"><div className="container"><div className="page-intro"><div className="eyebrow">{t('nav.reports')}</div><h2>{t('reports.title')}</h2><p className="lead">{t('reports.subtitle')}</p></div>{!signedIn && <Card className="soft"><LockKeyhole size={22} color="var(--forest)" /><h3>{t('reports.login')}</h3><Link to="/auth" className="btn btn-primary">Sign in<ArrowRight size={16} /></Link></Card>}{signedIn && reports.length === 0 && <div className="empty"><FileText size={40} color="var(--forest)" /><h3>{t('reports.empty')}</h3><Link to="/analyse" className="btn btn-primary">{t('actions.start')}</Link></div>}{signedIn && reports.length > 0 && <div className="card-grid two">{reports.map((report) => <Card key={report.id} className="marker"><div className="eyebrow">{report.location.village}</div><h3>{report.category.icon} {report.category.name.en}</h3><p style={{ color: 'var(--muted)' }}>{new Date(report.createdAt).toLocaleDateString()} · {report.feasibility.score}/100 · {money(report.finance.emi)} EMI</p><Link to={`/results/${report.id}`} className="btn btn-secondary">Open report<ArrowRight size={15} /></Link></Card>)}</div>}</div></section> }
